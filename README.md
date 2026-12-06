@@ -1,4 +1,4 @@
-# WiiRC — native IRC client for the Nintendo Wii
+# WiiRC - native IRC client for the Nintendo Wii
 
 ## Build
 You need devkitPro with `wii-dev` (devkitPPC + libogc) and `libwiikeyboard`:
@@ -38,4 +38,7 @@ Then launch it from the Homebrew Channel.
 ## Limits
 - Plain-text TCP only (no TLS/SSL).
 - A single log window shows messages from every channel.
-- Untested: this project has not been compiled or run on real hardware yet.
+- Not yet tested on real Wii hardware.
+
+## Community
+Join the Wii homebrew Discord: https://dsc.gg/wiihomebrew
