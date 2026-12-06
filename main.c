@@ -116,7 +116,7 @@ static void set_state(state_t s)
     dirty = 1;
 }
 
-/* ---------- chat log ---------- */
+/* ---------- chat logs ---------- */
 
 static void push_line(const char *s)
 {
