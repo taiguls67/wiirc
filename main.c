@@ -29,6 +29,9 @@
 #define RBUF_LEN     4096
 #define CFG_LEN      96
 #define MAX_SERVERS  8
+#define MAX_CHANNELS 8
+#define HIST_LEN     20
+#define HIST_LINE    400
 #define OSK_H        7      /* rows used by the on-screen keyboard */
 
 #define C_RESET   "\x1b[0m"
@@ -101,10 +104,18 @@ static int  registered = 0;
 static int  net_ready = 0;
 static char cur_nick[CFG_LEN];
 static char cur_chan[CFG_LEN] = "";
+static char joined_channels[MAX_CHANNELS][CFG_LEN];
+static int  joined_count = 0;
+static int  current_channel = -1;
+static char command_history[HIST_LEN][HIST_LINE];
+static int  history_count = 0;
+static int  history_view = -1;
+static char history_draft[HIST_LINE];
 static char rbuf[RBUF_LEN];
 static int  rlen = 0;
 static int  kbd_ok = 0;
 static int  want_menu = 0;
+static time_t reconnect_at = 0;
 
 static void redraw(void);
 static void on_key(u16 sym);
@@ -196,10 +207,18 @@ static void draw_chat(void)
             printf("%-*s", w, "");
     }
 
-    char status[256];
-    snprintf(status, sizeof(status), " %s | %s on %s%s | A: reconnect  UP/DOWN: scroll  HOME: menu",
+    char status[512];
+    char channel_status[CFG_LEN + 16];
+    if (cur_chan[0]) {
+        snprintf(channel_status, sizeof(channel_status), "%s%s%d/%d",
+                 cur_chan, joined_count > 1 ? "  " : " ",
+                 current_channel + 1, joined_count);
+    } else {
+        snprintf(channel_status, sizeof(channel_status), "(no channel)");
+    }
+    snprintf(status, sizeof(status), " %s | %s on %s%s | A reconnect  +/- scroll  LEFT/RIGHT channel",
              sock >= 0 ? (registered ? "online" : "connecting") : "offline",
-             cur_nick, cur_chan[0] ? cur_chan : "(no channel)",
+             cur_nick, channel_status,
              scroll_off ? " | SCROLLED" : "");
     printf("\x1b[%d;1H" C_BAR "%-*.*s" C_RESET, con_rows - 1 - reserve, w, w, status);
 
@@ -216,7 +235,7 @@ static void draw_menu(void)
     printf("\x1b[1;1H");
     printf(C_TITLE
            "  +------------------------------------+\n"
-           "  |           W i i R C   1.0          |\n"
+           "  |           W i i R C   1.1          |\n"
            "  |      IRC client for Nintendo Wii   |\n"
            "  +------------------------------------+\n" C_RESET "\n");
 
@@ -278,7 +297,8 @@ static void draw_form(void)
 
     for (int i = 0; i < 4; i++) {
         char val[CFG_LEN + 2];
-        snprintf(val, sizeof(val), "%s%s", form[i], i == form_sel ? "_" : "");
+        snprintf(val, sizeof(val), "%.*s%s", CFG_LEN - 1, form[i],
+                 i == form_sel ? "_" : "");
         if (i == form_sel)
             printf(C_SEL "  > %-9s: %-*.*s" C_RESET "\n", form_labels[i], 50, 50, val);
         else
@@ -303,11 +323,17 @@ static void draw_help(void)
     printf("    /msg nick text     private message\n");
     printf("    /me action         send an action\n");
     printf("    /nick newnick      change nickname\n");
+    printf("    /topic [text]      view or set channel topic\n");
+    printf("    /names [channel]   list channel users\n");
+    printf("    /whois nick        show user information\n");
+    printf("    /list [pattern]    list server channels\n");
+    printf("    /invite nick [ch]  invite a user\n");
+    printf("    /channels          list joined channels\n");
     printf("    /server host [port]  switch server\n");
     printf("    /raw LINE          send a raw IRC line\n");
     printf("    /menu              back to the main menu\n");
     printf("    /quit [message]    disconnect, back to the main menu\n\n");
-    printf("  Wii Remote: UP/DOWN scroll, A reconnect.\n");
+    printf("  Wii Remote: UP/DOWN scroll, LEFT/RIGHT change channel, A reconnect.\n");
     printf("  HOME opens the menu: on-screen keyboard, main menu, exit.\n\n");
     printf("  Config file: sd:/apps/wiirc/wiirc.cfg\n");
     printf("  Note: connections are plain text (no TLS/SSL).\n\n");
@@ -431,6 +457,18 @@ static void trim(char *s)
     while (n > 0 && isspace((unsigned char)s[n - 1])) s[--n] = 0;
 }
 
+static void strip_inline_comment(char *s)
+{
+    char *p = s;
+    while (*p) {
+        if (*p == '#' && (p == s || isspace((unsigned char)p[-1])))
+            break;
+        p++;
+    }
+    *p = 0;
+    trim(s);
+}
+
 static void add_server(const char *name, const char *host, int port, const char *channel)
 {
     if (nservers >= MAX_SERVERS) return;
@@ -491,6 +529,7 @@ static int load_config(void)
         *eq = 0;
         char *key = line, *val = eq + 1;
         trim(key); trim(val);
+        strip_inline_comment(val);
         if (!*val) continue;
 
         if (cur) {
@@ -566,6 +605,13 @@ static void send_irc(const char *fmt, ...)
             registered = 0;
             return;
         }
+        if (r == 0) {
+            addline("Send connection closed by peer");
+            net_close(sock);
+            sock = -1;
+            registered = 0;
+            return;
+        }
         sent += r;
     }
 }
@@ -579,6 +625,7 @@ static void disconnect_server(const char *why)
     registered = 0;
     rlen = 0;
     if (why) addline("*** %s", why);
+    reconnect_at = time(NULL) + 10;
     dirty = 1;
 }
 
@@ -591,6 +638,7 @@ static int connect_server(void)
     struct hostent *he = net_gethostbyname(active.host);
     if (!he || !he->h_addr_list || !he->h_addr_list[0]) {
         addline("DNS lookup failed for %s", active.host);
+        reconnect_at = time(NULL) + 10;
         return -1;
     }
 
@@ -604,6 +652,7 @@ static int connect_server(void)
     s32 s = net_socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
     if (s < 0) {
         addline("socket() failed: %d", (int)s);
+        reconnect_at = time(NULL) + 10;
         return -1;
     }
 
@@ -613,13 +662,15 @@ static int connect_server(void)
     if (r < 0) {
         addline("connect() failed: %d", (int)r);
         net_close(s);
+        reconnect_at = time(NULL) + 10;
         return -1;
     }
 
     sock = s;
+    reconnect_at = 0;
     rlen = 0;
     registered = 0;
-    strncpy(cur_nick, g_nick, CFG_LEN - 1);
+    snprintf(cur_nick, sizeof(cur_nick), "%.*s", CFG_LEN - 1, g_nick);
     cur_nick[CFG_LEN - 1] = 0;
     cur_chan[0] = 0;
 
@@ -648,6 +699,9 @@ static int is_channel(const char *s)
 {
     return s[0] == '#' || s[0] == '&' || s[0] == '+' || s[0] == '!';
 }
+
+static void add_channel(const char *channel);
+static void remove_channel(const char *channel);
 
 static void handle_line(char *line)
 {
@@ -695,7 +749,21 @@ static void handle_line(char *line)
             else                    addline("[PM] * %s %s", nick, msg);
         } else if (trailing[0] == 1) {
             if (!strncmp(trailing, "\x01VERSION", 8))
-                send_irc("NOTICE %s :\x01VERSION WiiRC 1.0 (Nintendo Wii)\x01", nick);
+                send_irc("NOTICE %s :\x01VERSION WiiRC 1.1 (Nintendo Wii)\x01", nick);
+            else if (!strncmp(trailing, "\x01PING ", 6)) {
+                char *ping = trailing + 6;
+                size_t l = strlen(ping);
+                if (l && ping[l - 1] == 1) ping[l - 1] = 0;
+                send_irc("NOTICE %s :\x01PING %s\x01", nick, ping);
+            } else if (!strncmp(trailing, "\x01TIME", 6)) {
+                time_t now = time(NULL);
+                char *stamp = ctime(&now);
+                if (stamp) {
+                    size_t l = strlen(stamp);
+                    if (l && stamp[l - 1] == '\n') stamp[l - 1] = 0;
+                    send_irc("NOTICE %s :\x01TIME %s\x01", nick, stamp);
+                }
+            }
         } else {
             if (is_channel(target)) addline("[%s] <%s> %s", target, nick, trailing);
             else                    addline("[PM] <%s> %s", nick, trailing);
@@ -707,8 +775,7 @@ static void handle_line(char *line)
     else if (!strcmp(cmd, "JOIN")) {
         const char *ch = trailing[0] ? trailing : params;
         if (!strcmp(nick, cur_nick)) {
-            strncpy(cur_chan, ch, CFG_LEN - 1);
-            cur_chan[CFG_LEN - 1] = 0;
+            add_channel(ch);
             addline("*** You joined %s", ch);
         } else {
             addline("[%s] --> %s joined", ch, nick);
@@ -718,7 +785,7 @@ static void handle_line(char *line)
         const char *ch = params;
         if (!strcmp(nick, cur_nick)) {
             addline("*** You left %s", ch);
-            if (!strcmp(ch, cur_chan)) cur_chan[0] = 0;
+            remove_channel(ch);
         } else {
             addline("[%s] <-- %s left %s", ch, nick, trailing);
         }
@@ -816,14 +883,75 @@ static void pump_network(void)
 
 /* ---------- sessions ---------- */
 
+static void clear_channels(void)
+{
+    joined_count = 0;
+    current_channel = -1;
+    cur_chan[0] = 0;
+}
+
+static void add_channel(const char *channel)
+{
+    if (!channel || !channel[0]) return;
+    for (int i = 0; i < joined_count; i++)
+        if (!strcasecmp(joined_channels[i], channel)) {
+            current_channel = i;
+            strncpy(cur_chan, joined_channels[i], sizeof(cur_chan) - 1);
+            cur_chan[sizeof(cur_chan) - 1] = 0;
+            dirty = 1;
+            return;
+        }
+    if (joined_count < MAX_CHANNELS) {
+        strncpy(joined_channels[joined_count], channel, CFG_LEN - 1);
+        joined_channels[joined_count][CFG_LEN - 1] = 0;
+        current_channel = joined_count++;
+    } else {
+        current_channel = 0;
+    }
+    strncpy(cur_chan, joined_channels[current_channel], sizeof(cur_chan) - 1);
+    cur_chan[sizeof(cur_chan) - 1] = 0;
+    dirty = 1;
+}
+
+static void remove_channel(const char *channel)
+{
+    for (int i = 0; i < joined_count; i++) {
+        if (strcasecmp(joined_channels[i], channel)) continue;
+        for (int j = i; j + 1 < joined_count; j++)
+            strcpy(joined_channels[j], joined_channels[j + 1]);
+        joined_count--;
+        if (joined_count == 0) {
+            current_channel = -1;
+            cur_chan[0] = 0;
+        } else {
+            if (current_channel >= joined_count) current_channel = joined_count - 1;
+            if (i == current_channel || current_channel < 0)
+                current_channel = i < joined_count ? i : joined_count - 1;
+            strncpy(cur_chan, joined_channels[current_channel], sizeof(cur_chan) - 1);
+            cur_chan[sizeof(cur_chan) - 1] = 0;
+        }
+        dirty = 1;
+        return;
+    }
+}
+
+static void cycle_channel(int delta)
+{
+    if (joined_count == 0) return;
+    current_channel = (current_channel + delta + joined_count) % joined_count;
+    strncpy(cur_chan, joined_channels[current_channel], sizeof(cur_chan) - 1);
+    cur_chan[sizeof(cur_chan) - 1] = 0;
+    dirty = 1;
+}
+
 static void start_session(const server_t *s)
 {
     active = *s;
     log_head = log_count = scroll_off = 0;
     input_len = 0;
     input[0] = 0;
-    cur_chan[0] = 0;
-    strncpy(cur_nick, g_nick, CFG_LEN - 1);
+    clear_channels();
+    snprintf(cur_nick, sizeof(cur_nick), "%.*s", CFG_LEN - 1, g_nick);
     menu_msg[0] = 0;
 
     set_state(ST_CHAT);
@@ -853,6 +981,53 @@ static void leave_chat(const char *quit_msg)
 }
 
 /* ---------- chat commands ---------- */
+
+static void history_add(const char *line)
+{
+    if (!line || !line[0]) return;
+    if (history_count > 0) {
+        int last = history_count - 1;
+        if (!strcmp(command_history[last], line)) return;
+    }
+    if (history_count < HIST_LEN) {
+        strncpy(command_history[history_count++], line, HIST_LINE - 1);
+        command_history[history_count - 1][HIST_LINE - 1] = 0;
+    } else {
+        memmove(command_history[0], command_history[1], sizeof(command_history) - sizeof(command_history[0]));
+        strncpy(command_history[HIST_LEN - 1], line, HIST_LINE - 1);
+        command_history[HIST_LEN - 1][HIST_LINE - 1] = 0;
+    }
+}
+
+static void history_replace(int index)
+{
+    if (index < 0 || index >= history_count) return;
+    strncpy(input, command_history[index], INPUT_LEN - 1);
+    input[INPUT_LEN - 1] = 0;
+    input_len = (int)strlen(input);
+}
+
+static void tab_complete(void)
+{
+    static const char *commands[] = {
+        "/join ", "/part ", "/msg ", "/me ", "/nick ", "/server ", "/raw ",
+        "/topic ", "/names ", "/whois ", "/list ", "/invite ", "/menu ",
+        "/quit ", "/help ", "/channels "
+    };
+    if (input_len == 0) return;
+    if (input[0] == '/') {
+        for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {
+            if (!strncasecmp(commands[i], input, input_len))
+                if (strlen(commands[i]) > (size_t)input_len) {
+                    strncpy(input, commands[i], INPUT_LEN - 1);
+                    input[INPUT_LEN - 1] = 0;
+                    input_len = (int)strlen(input);
+                    dirty = 1;
+                    return;
+                }
+        }
+    }
+}
 
 static void handle_input_line(char *line)
 {
@@ -898,6 +1073,33 @@ static void handle_input_line(char *line)
         g_nick[CFG_LEN - 1] = 0;
         send_irc("NICK %s", arg);
     }
+    else if (!strcasecmp(cmd, "topic")) {
+        if (!cur_chan[0]) { addline("No channel"); return; }
+        if (*arg) send_irc("TOPIC %s :%s", cur_chan, arg);
+        else send_irc("TOPIC %s", cur_chan);
+    }
+    else if (!strcasecmp(cmd, "names")) {
+        send_irc("NAMES %s", *arg ? arg : cur_chan);
+    }
+    else if (!strcasecmp(cmd, "whois")) {
+        if (!*arg) { addline("Usage: /whois nick"); return; }
+        send_irc("WHOIS %s", arg);
+    }
+    else if (!strcasecmp(cmd, "list")) {
+        send_irc("LIST%s%s", *arg ? " " : "", arg);
+    }
+    else if (!strcasecmp(cmd, "invite")) {
+        char *channel = strchr(arg, ' ');
+        if (!channel) { addline("Usage: /invite nick [#channel]"); return; }
+        *channel++ = 0;
+        if (!*channel) channel = cur_chan;
+        send_irc("INVITE %s %s", arg, channel);
+    }
+    else if (!strcasecmp(cmd, "channels")) {
+        if (joined_count == 0) { addline("No joined channels"); return; }
+        for (int i = 0; i < joined_count; i++)
+            addline("%s %s", i == current_channel ? ">" : "-", joined_channels[i]);
+    }
     else if (!strcasecmp(cmd, "raw") || !strcasecmp(cmd, "quote")) {
         send_irc("%s", arg);
     }
@@ -906,8 +1108,8 @@ static void handle_input_line(char *line)
         int port = 6667;
         if (sscanf(arg, "%95s %d", host, &port) < 1) { addline("Usage: /server host [port]"); return; }
         disconnect_server("Switching server");
-        strncpy(active.host, host, CFG_LEN - 1);
-        strncpy(active.name, host, CFG_LEN - 1);
+        snprintf(active.host, sizeof(active.host), "%.*s", CFG_LEN - 1, host);
+        snprintf(active.name, sizeof(active.name), "%.*s", CFG_LEN - 1, host);
         active.port = port;
         active.channel[0] = 0;
         connect_server();
@@ -920,7 +1122,8 @@ static void handle_input_line(char *line)
         want_menu = 1;
     }
     else if (!strcasecmp(cmd, "help") || !strcasecmp(cmd, "?")) {
-        addline("/join /part /msg /me /nick /server /raw /menu /quit");
+        addline("/join /part /msg /me /nick /topic /names /whois /list");
+        addline("/invite /server /raw /channels /menu /quit");
     }
     else {
         addline("Unknown command: /%s (try /help)", cmd);
@@ -989,10 +1192,10 @@ static void form_connect(void)
     }
     server_t s;
     memset(&s, 0, sizeof(s));
-    strncpy(s.name, form[0], CFG_LEN - 1);
-    strncpy(s.host, form[0], CFG_LEN - 1);
+    snprintf(s.name, sizeof(s.name), "%.*s", CFG_LEN - 1, form[0]);
+    snprintf(s.host, sizeof(s.host), "%.*s", CFG_LEN - 1, form[0]);
     s.port = port;
-    strncpy(s.channel, form[3], CFG_LEN - 1);
+    snprintf(s.channel, sizeof(s.channel), "%.*s", CFG_LEN - 1, form[3]);
     start_session(&s);
 }
 
@@ -1188,11 +1391,37 @@ static void on_key(u16 sym)
             input[input_len] = 0;
             char copy[INPUT_LEN];
             strcpy(copy, input);
+            history_add(copy);
+            history_view = history_count;
             input_len = 0;
             input[0] = 0;
             scroll_off = 0;
             handle_input_line(copy);
             dirty = 1;
+        } else if (sym == 0x09) {
+            tab_complete();
+        } else if (sym == 0x10) {
+            if (history_count == 0) break;
+            if (history_view == history_count) {
+                history_draft[0] = 0;
+                strncpy(history_draft, input, INPUT_LEN - 1);
+                history_draft[INPUT_LEN - 1] = 0;
+            }
+            if (history_view > 0) history_view--;
+            history_replace(history_view);
+            dirty = 1;
+        } else if (sym == 0x0E) {
+            if (history_view >= 0 && history_view < history_count) {
+                history_view++;
+                if (history_view == history_count) {
+                    strncpy(input, history_draft, INPUT_LEN - 1);
+                    input[INPUT_LEN - 1] = 0;
+                    input_len = (int)strlen(input);
+                } else {
+                    history_replace(history_view);
+                }
+                dirty = 1;
+            }
         } else if (sym == 0x08 || sym == 0x7F) {
             if (input_len > 0) input[--input_len] = 0;
             dirty = 1;
@@ -1272,6 +1501,8 @@ static void on_pad(u32 down, u32 held)
         if (down & WPAD_BUTTON_HOME) { open_popup(); break; }
         if ((down & WPAD_BUTTON_UP)   || (held & WPAD_BUTTON_PLUS))  { scroll_off += 3; dirty = 1; }
         if ((down & WPAD_BUTTON_DOWN) || (held & WPAD_BUTTON_MINUS)) { scroll_off -= 3; dirty = 1; }
+        if (down & WPAD_BUTTON_LEFT) cycle_channel(-1);
+        if (down & WPAD_BUTTON_RIGHT) cycle_channel(1);
         if ((down & WPAD_BUTTON_A) && sock < 0 && net_ready) connect_server();
         break;
 
@@ -1331,6 +1562,12 @@ int main(int argc, char **argv)
         on_pad(WPAD_ButtonsDown(0), WPAD_ButtonsHeld(0));
         pump_keyboard();
         pump_network();                  /* keeps PING/PONG alive even while a menu is open */
+        if (sock < 0 && reconnect_at && time(NULL) >= reconnect_at &&
+            state == ST_CHAT && net_ready) {
+            reconnect_at = 0;
+            addline("Attempting to reconnect...");
+            connect_server();
+        }
         if (want_menu) leave_chat("WiiRC");
         if (dirty || need_clear) redraw();
         VIDEO_WaitVSync();
