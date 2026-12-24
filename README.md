@@ -1,4 +1,7 @@
-# WiiRC - native IRC client for the Nintendo Wii
+# wiirc - native IRC client for the Nintendo Wii
+
+Version 1.1 adds stronger reconnection handling, channel switching, command
+history, Tab completion for IRC commands, and additional IRC management commands.
 
 ## Build
 You need devkitPro with `wii-dev` (devkitPPC + libogc) and `libwiikeyboard`:
@@ -30,11 +33,34 @@ Then launch it from the Homebrew Channel.
 
 ## In a chat
 - **USB keyboard**: type and press Enter. Text without `/` goes to the current channel.
+- **USB keyboard**: use UP/DOWN for command history and Tab for command completion.
 - **USB keyboard controls**: UP/DOWN or Page Up/Page Down to scroll, Esc or Home to return to the menu.
-- **Commands**: `/join`, `/part`, `/msg`, `/me`, `/nick`, `/server`, `/raw`, `/menu`, `/quit`, `/help`
+- **Commands**: `/join`, `/part`, `/msg`, `/me`, `/nick`, `/topic`, `/names`, `/whois`, `/list`, `/invite`, `/channels`, `/server`, `/raw`, `/menu`, `/quit`, `/help`
 - **Custom server form**: type in the selected field, use UP/DOWN or Tab/Shift+Tab to move, Enter to advance/connect, Esc to return.
-- **Wii Remote**: UP/DOWN (or +/-) scroll, A reconnect, HOME back to the menu
+- **Wii Remote**: UP/DOWN (or +/-) scroll, LEFT/RIGHT switch joined channel, A reconnect, HOME opens the menu.
+
+## IRC commands
+- `/join #channel` joins a channel.
+- `/part [#channel]` leaves a channel.
+- `/msg nick text` sends a private message.
+- `/me action` sends a channel action.
+- `/nick newnick` changes nickname.
+- `/topic [text]` shows or changes the current topic.
+- `/names [#channel]` lists users.
+- `/whois nick` shows IRC user information.
+- `/list [pattern]` asks the server for a channel list.
+- `/invite nick [#channel]` invites a user.
+- `/channels` shows joined channels.
+- `/server host [port]` switches server.
+- `/raw LINE` sends a raw IRC line.
+- `/menu` returns to the main menu.
+- `/quit [message]` disconnects and returns to the main menu.
 
 ## Limits
 - Plain-text TCP only (no TLS/SSL).
-- A single log window shows messages from every channel
+- SASL is not supported.
+- IRC formatting and user lists are intentionally limited.
+- Real Wii hardware testing is required before release.
+
+## Community
+Join the Wii homebrew Discord: https://dsc.gg/wiihomebrew

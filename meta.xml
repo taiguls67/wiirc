@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <app version="1">
-  <name>WiiRC</name>
+  <name>wiirc</name>
   <coder>taigulsdev</coder>
-  <version>1.0 beta</version>
-  <release_date>20261206000000</release_date>
-  <short_description>IRC Client for Wii</short_description>
-  <long_description>Native IRC Client for Nintendo Wii. USB Keyboard for typing, Wiimote for scrolling and exiting. Configuration in sd:/apps/wiirc/wiirc.cfg.</long_description>
+  <version>1.1</version>
+  <release_date>20261224000000</release_date>
+  <short_description>IRC client for Wii</short_description>
+  <long_description>Native IRC client for Nintendo Wii. USB keyboard for typing, Wii Remote for scrolling and exiting. Configuration in sd:/apps/wiirc/wiirc.cfg.</long_description>
 </app>
