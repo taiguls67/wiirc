@@ -38,7 +38,3 @@ Then launch it from the Homebrew Channel.
 ## Limits
 - Plain-text TCP only (no TLS/SSL).
 - A single log window shows messages from every channel.
-- Not yet tested on real Wii hardware.
-
-## Community
-Join the Wii homebrew Discord: https://dsc.gg/wiihomebrew
