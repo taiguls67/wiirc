@@ -1,12 +1,13 @@
 <div align="center">
 
-# wiirc
+<h1 align="center">wiirc</h1>
 
-### Native IRC client for Nintendo Wii
+<h3 align="center">Native IRC for the Nintendo Wii</h3>
 
-[![Release](https://img.shields.io/github/v/release/taiguls67/wiirc?include_prereleases&style=for-the-badge&label=RELEASE)](https://github.com/taiguls67/wiirc/releases/tag/v1.1)
-[![Language](https://img.shields.io/badge/C-00599C?style=for-the-badge&logo=c&logoColor=white)](https://github.com/taiguls67/wiirc)
-[![Platform](https://img.shields.io/badge/NINTENDO%20WII-8B8B8B?style=for-the-badge)](https://github.com/taiguls67/wiirc)
+<p align="center">
+  <a href="https://github.com/taiguls67/wiirc/releases/latest"><img src="https://img.shields.io/github/v/release/taiguls67/wiirc?include_prereleases" alt="Latest release"></a>
+  <a href="https://github.com/taiguls67/wiirc"><img src="https://img.shields.io/badge/platform-Nintendo%20Wii-blue" alt="Platform"></a>
+</p>
 
 Lightweight IRC for Nintendo Wii homebrew.<br>
 USB keyboard or Wii Remote, multiple channels, and simple server profiles.
