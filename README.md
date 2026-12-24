@@ -1,66 +1,135 @@
-# wiirc - native IRC client for the Nintendo Wii
+# wiirc
 
-Version 1.1 adds stronger reconnection handling, channel switching, command
-history, Tab completion for IRC commands, and additional IRC management commands.
+**Native IRC for the Nintendo Wii**
 
-## Build
-You need devkitPro with `wii-dev` (devkitPPC + libogc) and `libwiikeyboard`:
+[![Latest release](https://img.shields.io/github/v/release/taiguls67/wiirc?include_prereleases)](https://github.com/taiguls67/wiirc/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Nintendo%20Wii-blue)](https://github.com/taiguls67/wiirc)
+[![License](https://img.shields.io/badge/license-TBD-lightgrey)](#license)
 
-    sudo dkp-pacman -S wii-dev
-    export DEVKITPRO=/opt/devkitpro
-    export DEVKITPPC=$DEVKITPRO/devkitPPC
-    make
+`wiirc` is a lightweight IRC client written in C for Nintendo Wii homebrew.
+It supports USB keyboards, the Wii Remote, an on-screen keyboard, and server
+profiles loaded from SD, USB or FAT storage.
 
-If `libwiikeyboard` is missing, try `dkp-pacman -S libwiikeyboard`
-(or search with `dkp-pacman -Ss keyboard`).
+<p align="center">
+  <img src="icon.png" alt="wiirc icon" width="128">
+</p>
 
-## Install
-Copy to `SD:/apps/wiirc/`:
-- `boot.dol`
-- `meta.xml`
-- `wiirc.cfg` (edit your servers; an empty `nick=` gives you a random nickname each launch)
+## Download
 
-Then launch it from the Homebrew Channel.
+Get the newest package from the
+[GitHub Releases page](https://github.com/taiguls67/wiirc/releases/latest).
 
-## Home menu
-- Lists the servers from `wiirc.cfg` (built-in presets are used if the file is missing)
-- The app starts with a random `WiiGuest####` nickname. **Choose nickname...** lets you change it for this run; set `nick=YourNick` in `wiirc.cfg` to keep a fixed nickname between launches.
-- In the nickname form, press **HOME** and choose **On-screen keyboard** to type using the Wii Remote.
-- **Custom server...** lets you type host, port, nickname and channel
-- **Help** shows the command list
-- **Wii Remote**: UP/DOWN to select, A to open, HOME to quit
-- **USB keyboard**: arrows or W/S/J/K to select, Enter to open, number keys to select, Esc to quit
+The release archive contains:
 
-## In a chat
-- **USB keyboard**: type and press Enter. Text without `/` goes to the current channel.
-- **USB keyboard**: use UP/DOWN for command history and Tab for command completion.
-- **USB keyboard controls**: UP/DOWN or Page Up/Page Down to scroll, Esc or Home to return to the menu.
-- **Commands**: `/join`, `/part`, `/msg`, `/me`, `/nick`, `/topic`, `/names`, `/whois`, `/list`, `/invite`, `/channels`, `/server`, `/raw`, `/menu`, `/quit`, `/help`
-- **Custom server form**: type in the selected field, use UP/DOWN or Tab/Shift+Tab to move, Enter to advance/connect, Esc to return.
-- **Wii Remote**: UP/DOWN (or +/-) scroll, LEFT/RIGHT switch joined channel, A reconnect, HOME opens the menu.
+```text
+apps/wiirc/
+├── boot.dol
+├── icon.png
+├── meta.xml
+└── wiirc.cfg
+```
+
+Copy the `apps/wiirc` folder to `SD:/apps/` and launch it from the Homebrew Channel.
+
+## Features
+
+- USB keyboard and Wii Remote controls
+- On-screen keyboard from the HOME menu
+- Multiple server profiles
+- Custom server connection form
+- Random or persistent nicknames
+- Multiple joined channels
+- IRC command history and Tab completion
+- Automatic reconnection
+- CTCP VERSION, PING and TIME responses
+- Scrollable channel log
+
+## Controls
+
+| Action | Wii Remote | USB keyboard |
+| --- | --- | --- |
+| Navigate menus | D-pad | Arrow keys, W/S or J/K |
+| Open/select | A or Enter | Enter |
+| Back | B or Esc | Esc |
+| Scroll chat | D-pad +/- | UP/DOWN or Page Up/Page Down |
+| Switch channel | LEFT/RIGHT | `/channels` |
+| Open HOME menu | HOME | - |
+| Reconnect | A | - |
 
 ## IRC commands
-- `/join #channel` joins a channel.
-- `/part [#channel]` leaves a channel.
-- `/msg nick text` sends a private message.
-- `/me action` sends a channel action.
-- `/nick newnick` changes nickname.
-- `/topic [text]` shows or changes the current topic.
-- `/names [#channel]` lists users.
-- `/whois nick` shows IRC user information.
-- `/list [pattern]` asks the server for a channel list.
-- `/invite nick [#channel]` invites a user.
-- `/channels` shows joined channels.
-- `/server host [port]` switches server.
-- `/raw LINE` sends a raw IRC line.
-- `/menu` returns to the main menu.
-- `/quit [message]` disconnects and returns to the main menu.
 
-## Limits
-- Plain-text TCP only (no TLS/SSL).
-- SASL is not supported.
-- IRC formatting and user lists are intentionally limited.
-- Real Wii hardware testing is required before release.
+| Command | Description |
+| --- | --- |
+| `/join #channel` | Join a channel |
+| `/part [#channel]` | Leave a channel |
+| `/msg nick text` | Send a private message |
+| `/me action` | Send an action |
+| `/nick newnick` | Change nickname |
+| `/topic [text]` | View or set the topic |
+| `/names [#channel]` | List channel users |
+| `/whois nick` | Show user information |
+| `/list [pattern]` | List server channels |
+| `/invite nick [#channel]` | Invite a user |
+| `/channels` | List joined channels |
+| `/server host [port]` | Switch server |
+| `/raw LINE` | Send a raw IRC line |
+| `/menu` | Return to the main menu |
+| `/quit [message]` | Disconnect and return to the menu |
+| `/help` | Show command help |
+
+## Configuration
+
+Edit `wiirc.cfg` or place it in:
+
+- `SD:/apps/wiirc/wiirc.cfg`
+- `USB:/apps/wiirc/wiirc.cfg`
+- `FAT:/apps/wiirc/wiirc.cfg`
+
+Leave `nick=` empty to generate a random `WiiGuest####` nickname.
+Set `nick=YourNick` to keep a nickname between launches.
+
+```ini
+nick=
+user=wiirc
+realname=wiirc on Nintendo Wii
+
+[server]
+name=Libera.Chat
+host=irc.libera.chat
+port=6667
+channel=#wii
+```
+
+## Build
+
+Requirements:
+
+- devkitPro
+- `wii-dev`
+- `libwiikeyboard`
+
+```bash
+sudo dkp-pacman -S wii-dev libwiikeyboard
+export DEVKITPRO=/opt/devkitpro
+export DEVKITPPC=$DEVKITPRO/devkitPPC
+make
+```
+
+The build creates `boot.dol`, `boot.elf` and files under `build/`.
+
+## Current limits
+
+- Plain-text TCP only; TLS/SSL is not supported
+- SASL is not supported
+- IRC formatting and user lists are intentionally limited
+- Real Wii hardware testing is still needed
+
+## License
+
+A license has not been chosen yet.
 
 ## Community
-Join the Wii homebrew Discord: https://dsc.gg/wiihomebrew
+
+Join the Wii homebrew community:
+
+https://dsc.gg/wiihomebrew
