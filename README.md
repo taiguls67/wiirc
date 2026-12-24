@@ -122,10 +122,4 @@ The build creates `boot.dol`, `boot.elf` and files under `build/`.
 - Plain-text TCP only; TLS/SSL is not supported
 - SASL is not supported
 - IRC formatting and user lists are intentionally limited
-- Real Wii hardware testing is still needed
-
-## Community
-
-Join the Wii homebrew community:
-
-https://dsc.gg/wiihomebrew
+- Not tested on real Wii hardware
