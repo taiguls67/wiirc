@@ -37,4 +37,4 @@ Then launch it from the Homebrew Channel.
 
 ## Limits
 - Plain-text TCP only (no TLS/SSL).
-- A single log window shows messages from every channel.
+- A single log window shows messages from every channel
