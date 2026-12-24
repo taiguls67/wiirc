@@ -4,11 +4,10 @@
 
 [![Latest release](https://img.shields.io/github/v/release/taiguls67/wiirc?include_prereleases)](https://github.com/taiguls67/wiirc/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Nintendo%20Wii-blue)](https://github.com/taiguls67/wiirc)
-[![License](https://img.shields.io/badge/license-TBD-lightgrey)](#license)
 
-`wiirc` is a lightweight IRC client written in C for Nintendo Wii homebrew.
-It supports USB keyboards, the Wii Remote, an on-screen keyboard, and server
-profiles loaded from SD, USB or FAT storage.
+A lightweight IRC client written in C for Nintendo Wii homebrew.
+Connect to IRC servers with a USB keyboard or the Wii Remote and manage
+multiple channels directly from the console.
 
 <p align="center">
   <img src="icon.png" alt="wiirc icon" width="128">
@@ -16,8 +15,9 @@ profiles loaded from SD, USB or FAT storage.
 
 ## Download
 
-Get the newest package from the
-[GitHub Releases page](https://github.com/taiguls67/wiirc/releases/latest).
+[**Download wiirc 1.1 beta**](https://github.com/taiguls67/wiirc/releases/tag/v1.1)
+
+Use the `wiirc-1.1-beta.zip` release package for the Homebrew Channel.
 
 The release archive contains:
 
@@ -123,10 +123,6 @@ The build creates `boot.dol`, `boot.elf` and files under `build/`.
 - SASL is not supported
 - IRC formatting and user lists are intentionally limited
 - Real Wii hardware testing is still needed
-
-## License
-
-A license has not been chosen yet.
 
 ## Community
 
